@@ -51,6 +51,7 @@ jobs:
   research:
     name: Research (Perplexity Search API)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       PERPLEXITY_API_KEY: ${{ secrets.PERPLEXITY_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -70,7 +71,7 @@ jobs:
       - name: Install dependencies
         run: |
           npm init -y
-          npm i @perplexity-ai/perplexity_ai ai @ai-sdk/anthropic
+          npm i @perplexity-ai/perplexity_ai ai@7 @ai-sdk/anthropic@4
 
       - name: Research with Perplexity API
         run: |
@@ -144,7 +145,7 @@ jobs:
 
               // Claudeで検索結果を要約・構造化
               console.log('Claudeで検索結果を分析・構造化中...');
-              const modelName = 'claude-sonnet-4-20250514';
+              const modelName = 'claude-sonnet-5-5';
               const systemPrompt = [
                 'あなたは最新情報の分析と構造化に特化した超一流のリサーチャーです。',
                 '提供された検索結果を基に、事実ベースで信頼性の高いリサーチレポートを作成してください。',
@@ -179,7 +180,7 @@ jobs:
                 system: systemPrompt,
                 prompt: userPrompt,
                 temperature: 0.3,
-                maxTokens: 30000
+                maxOutputTokens: 30000
               });
 
               const finalReport = text || researchMd;
@@ -230,9 +231,10 @@ jobs:
             .note-artifacts/research_trace.json
 
   write:
-    name: Write (Claude Sonnet 4.0)
+    name: Write (Claude Sonnet 5.5)
     needs: research
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       THEME: ${{ github.event.inputs.theme }}
@@ -255,7 +257,7 @@ jobs:
       - name: Install AI SDK
         run: |
           npm init -y
-          npm i ai @ai-sdk/anthropic
+          npm i ai@7 @ai-sdk/anthropic@4
 
       - name: Restore research
         env:
@@ -273,9 +275,9 @@ jobs:
           const theme=process.env.THEME||''; const target=process.env.TARGET||''; const message=process.env.MESSAGE||''; const cta=process.env.CTA||'';
           const inputTags=(process.env.INPUT_TAGS||'').split(',').map(s=>s.trim()).filter(Boolean);
           const researchReport=fs.readFileSync('.note-artifacts/research.md','utf8');
-          const modelName='claude-sonnet-4-20250514';
+          const modelName='claude-sonnet-5-5';
           function extractJsonFlexible(raw){const t=(raw||'').trim().replace(/\u200B/g,'');try{return JSON.parse(t);}catch{}const m=t.match(/```[a-zA-Z]*\s*([\s\S]*?)\s*```/);if(m&&m[1]){try{return JSON.parse(m[1].trim());}catch{}}const f=t.indexOf('{'),l=t.lastIndexOf('}');if(f!==-1&&l!==-1&&l>f){const c=t.slice(f,l+1);try{return JSON.parse(c);}catch{}}return null;}
-          async function repairJson(raw){const sys='入力から {"title":string,"draftBody":string,"tags":string[]} のJSONのみ返答。';const {text}=await generateText({model:anthropic(modelName),system:sys,prompt:String(raw),temperature:0,maxTokens:8000});return extractJsonFlexible(text||'');}
+          async function repairJson(raw){const sys='入力から {"title":string,"draftBody":string,"tags":string[]} のJSONのみ返答。';const {text}=await generateText({model:anthropic(modelName),system:sys,prompt:String(raw),temperature:0,maxOutputTokens:8000});return extractJsonFlexible(text||'');}
           function sanitizeTitle(t){
             let s=String(t||'').trim();
             // フェンスや見出し、引用符を除去
@@ -294,7 +296,7 @@ jobs:
           }
           const sysWrite='note.com向け長文記事の生成。JSON {title,draftBody,tags[]} で返答。draftBodyは6000〜9000文字を目安に十分な分量で、章ごとに小見出しと箇条書きを適切に含めること。';
           const prompt=[`{テーマ}: ${theme}`,`{ペルソナ}: ${target}`,`{リサーチ内容}: ${researchReport}`,`{伝えたいこと}: ${message}`,`{読後のアクション}: ${cta}`].join('\n');
-          const {text}=await generateText({model:anthropic(modelName),system:sysWrite,prompt,temperature:0.7,maxTokens:30000});
+          const {text}=await generateText({model:anthropic(modelName),system:sysWrite,prompt,temperature:0.7,maxOutputTokens:30000});
           let obj=extractJsonFlexible(text||'')||await repairJson(text||'');
           let title, draftBody, tags; if(obj){title=sanitizeTitle(obj.title); draftBody=String(obj.draftBody||'').trim(); tags=Array.isArray(obj.tags)?obj.tags.map(String):[]}
           if(!title||!draftBody){ title=deriveTitleFromText(text||''); const lines=(text||'').split(/\r?\n/); draftBody=lines.slice(1).join('\n').trim()||(text||''); tags=[]}
@@ -325,6 +327,7 @@ jobs:
     name: Fact-check (Tavily)
     needs: write
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
@@ -344,7 +347,7 @@ jobs:
       - name: Install AI SDK
         run: |
           npm init -y
-          npm i ai @ai-sdk/anthropic
+          npm i ai@7 @ai-sdk/anthropic@4
 
       - name: Restore draft json
         env:
@@ -360,7 +363,7 @@ jobs:
           import { anthropic } from '@ai-sdk/anthropic';
           import fs from 'fs';
           const draft=JSON.parse(fs.readFileSync('.note-artifacts/draft.json','utf8'));
-          const modelName='claude-sonnet-4-20250514';
+          const modelName='claude-sonnet-5-5';
           const TAVILY_API_KEY=process.env.TAVILY_API_KEY||'';
           if(!TAVILY_API_KEY){ console.error('TAVILY_API_KEY is not set'); process.exit(1); }
 
@@ -383,7 +386,7 @@ jobs:
 
           async function proposeQueries(body){
             const sys='あなたは事実検証の専門家です。入力本文から検証が必要な固有名詞・数値・主張を抽出し、Tavily検索用に日本語の検索クエリを最大10件の配列で返してください。出力はJSON配列のみ。';
-            const { text } = await generateText({ model: anthropic(modelName), system: sys, prompt: String(body), temperature: 0, maxTokens: 2000 });
+            const { text } = await generateText({ model: anthropic(modelName), system: sys, prompt: String(body), temperature: 0, maxOutputTokens: 2000 });
             const arr = extractJsonFlexible(text||'');
             return Array.isArray(arr) ? arr.map(String).filter(Boolean).slice(0,10) : [];
           }
@@ -427,7 +430,7 @@ jobs:
             const prompt = [
               '## 原稿', String(draft.draftBody||''), '', '## エビデンス（Tavily検索結果）', evidence
             ].join('\n\n');
-            const { text } = await generateText({ model: anthropic(modelName), system: sys, prompt, temperature: 0.3, maxTokens: 30000 });
+            const { text } = await generateText({ model: anthropic(modelName), system: sys, prompt, temperature: 0.3, maxOutputTokens: 30000 });
             let body = stripCodeFence(text||'');
             let title = process.env.TITLE || draft.title || '';
             let tags = Array.isArray(draft.tags)? draft.tags: [];
@@ -471,6 +474,7 @@ jobs:
     needs: factcheck
     if: ${{ github.event.inputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       IS_PUBLIC: ${{ github.event.inputs.is_public }}
       STATE_JSON: ${{ secrets.NOTE_STORAGE_STATE_JSON }}
