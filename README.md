@@ -2,8 +2,8 @@
 
 このリポジトリの `.github/workflows/note.yaml` は、以下のパイプラインをGitHub Actionsで実行します。
 
-1) **リサーチAgent**: Claude Code SDK の WebSearch / WebFetch によるリサーチレポート作成
-2) **執筆Agent**: Anthropic Claude 4.0 Sonnet でタイトル/本文/タグ(JSON)を生成
+1) **リサーチAgent**: Claude Agent SDK の WebSearch / WebFetch によるリサーチレポート作成（`note-perplexity.yaml` では Perplexity Search API を使用）
+2) **執筆Agent**: Anthropic Claude Sonnet 5.5 でタイトル/本文/タグ(JSON)を生成
 3) **ファクトチェックAgent**: Tavily を使った検証結果を反映し本文を修正
 4) **ドラフトAgent**: Playwrightで note.com に下書き/公開（storageState を利用）
 
@@ -116,8 +116,8 @@ node login-note.mjs
 
 ## 動作イメージ
 
-1. **Research ジョブ**: Claude Code SDK を使用してWebSearchとWebFetchでリサーチを実行
-2. **Write ジョブ**: Claude Sonnet 4.0 でタイトル、本文、タグを生成
+1. **Research ジョブ**: Claude Agent SDK を使用してWebSearchとWebFetchでリサーチを実行
+2. **Write ジョブ**: Claude Sonnet 5.5 でタイトル、本文、タグを生成
 3. **Fact-check ジョブ**: Tavily API で事実確認を行い、本文を修正
 4. **Post ジョブ**: Playwright でnote.comに自動投稿
    - `is_public: false` の場合は「下書き保存」
@@ -134,14 +134,14 @@ node login-note.mjs
 - **UI変更への対応**: note.com 側のUI変更でセレクタが変わる場合があります。その際は `post.mjs` 内のセレクタ調整が必要です
 - **AI生成コンテンツ**: 生成AIの出力は誤情報を含む場合があります。公開前に最終レビューをおすすめします
 - **手動ログイン**: セキュリティ上の理由から、パスワードを環境変数に保存せず、手動ログイン方式を採用しています
-- **機密情報の管理**: `login-note.mjs` と `note-state.json` は `.gitignore` に追加されており、Gitリポジトリには含まれません
+- **機密情報の管理**: `note-state.json`（ログイン状態）は `.gitignore` に追加されており、Gitリポジトリには含まれません。`login-note.mjs` はログイン手順のスクリプトのみで、パスワード等は含みません
 
 ---
 
 ## 技術スタック
 
 - **GitHub Actions**: CI/CDパイプライン
-- **Claude Code SDK**: リサーチAgent（WebSearch/WebFetch）
+- **Claude Agent SDK**: リサーチAgent（WebSearch/WebFetch）
 - **AI SDK (Anthropic)**: 執筆・ファクトチェックAgent
 - **Tavily API**: 事実確認・検証
 - **Playwright**: note.com への自動投稿
@@ -159,7 +159,7 @@ node login-note.mjs
 
 ## 参考
 
-- [Claude Code SDK](https://github.com/anthropics/anthropic-claude-code)
+- [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-typescript)
 - [AI SDK (Anthropic)](https://sdk.vercel.ai/docs)
 - [Tavily API](https://docs.tavily.com/)
 - [Playwright](https://playwright.dev/)
